@@ -1,0 +1,13 @@
+models:
+  - name: smollm2-135m
+    model_id: HuggingFaceTB/SmolLM2-135M-Instruct
+    runtime: mock
+    enabled: true
+  - name: smollm2-360m
+    model_id: HuggingFaceTB/SmolLM2-360M-Instruct
+    runtime: mock
+    enabled: true
+  - name: smollm2-1.7b
+    model_id: HuggingFaceTB/SmolLM2-1.7B-Instruct
+    runtime: mock
+    enabled: true
