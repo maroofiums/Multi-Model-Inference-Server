@@ -1,11 +1,12 @@
 from pathlib import Path
 from uuid import uuid4
 from time import time
+import httpx
 
 from fastapi import FastAPI, HTTPException
 
 from src.registry.registry import ModelRegistry
-from src.runtime.mock import MockRuntime
+from src.runtime.vllm_runtime import VLLMRuntime
 from src.api.schemas import ChatCompletionRequest
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,7 +21,7 @@ registry = ModelRegistry(
     str(BASE_DIR / "configs" / "models.yaml")
 )
 
-runtime = MockRuntime()
+vllm_runtime = VLLMRuntime()
 
 @app.get("/health")
 async def health():
@@ -40,7 +41,6 @@ async def list_models():
         "data": [
             {
                 "id": model["name"],
-                "model_id": model["model_id"],
                 "object": "model",
             }
             for model in models
@@ -59,40 +59,39 @@ async def chat_completions(request: ChatCompletionRequest):
             detail=f"Model '{request.model}' not found or not enabled."
         )
 
-    if model["runtime"] != "mock":
+    if model["runtime"] != "vllm":
         raise HTTPException(
             status_code=501,
-            detail=f"This runtime is not implemented yet. Only 'mock' runtime is supported."
+            detail=f"This runtime is not implemented yet. Only 'vllm' runtime is supported."
         )
 
     try:
-        output = await runtime.generate(
-            model_id=model["model_id"],
+        result = await vllm_runtime.generate(
+            model=model,    
             messages=[
                 message.model_dump()
-                for message in request.messages:
+                for message in request.messages
             ],
             temperature=request.temperature,
         )
-    except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Error during model inference: {str(exc)}"
-        ) from exc
 
-    return {
-        "id": f"chatcmpl-{uuid4().hex[:12]}",
-        "object": "chat.completion",
-        "created": int(time()),
-        "model": request.model,
-        "choices": [
-            {
-                "index": 0,
-                "message": {
-                    "role": "assistant",
-                    "content": output,
-                },
-                "finish_reason": "stop",
-            }
-        ],
-    }
+        result["model"] = request.model
+        return result
+    
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail= {
+                "error": "Inference backend returned an error.",
+                "backend_status": exc.response.status_code,
+            },
+        ) 
+
+    except httpx.RequestError:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error": "Inference backend is unreachable.",
+            },
+        )
+

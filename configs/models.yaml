@@ -1,13 +1,16 @@
 models:
-  - name: smollm2-135m
-    model_id: HuggingFaceTB/SmolLM2-135M-Instruct
-    runtime: mock
+  - name: qwen-small
+    model_id: Qwen/Qwen2.5-1.5B-Instruct
+    served_model: Qwen/Qwen2.5-1.5B-Instruct
+    runtime: vllm
+    endpoint: http://127.0.0.1:8001/v1
+    api_key_env: VLLM_API_KEY
     enabled: true
-  - name: smollm2-360m
-    model_id: HuggingFaceTB/SmolLM2-360M-Instruct
-    runtime: mock
-    enabled: true
-  - name: smollm2-1.7b
-    model_id: HuggingFaceTB/SmolLM2-1.7B-Instruct
-    runtime: mock
+
+  - name: llama
+    model_id: meta-llama/Llama-3.2-1B-Instruct
+    served_model: meta-llama/Llama-3.2-1B-Instruct
+    runtime: vllm
+    endpoint: http://127.0.0.1:8002/v1
+    api_key_env: VLLM_API_KEY
     enabled: true
