@@ -1,16 +1,9 @@
 import os
 import httpx
 
+from src.runtime.base import Inferenceruntime
 
-class VLLMRuntime:
-
-    def __init__(self):
-        self.timeout = httpx.Timeout(
-            connect=10.0,
-            read=300.0,
-            write=30.0,
-            pool=10.0,
-        )
+class VLLMRuntime(Inferenceruntime):
 
     async def generate(
         self,
@@ -22,15 +15,17 @@ class VLLMRuntime:
         base_url = model["endpoint"].rstrip("/")
         api_key_env = model.get("api_key_env")
 
-        api_key = (
-            os.getenv(api_key_env)
-            if api_key_env
-            else None
-        )
-
         headers = {}
+    
+        if api_key_env:
+            api_key = os.getenv(api_key_env)
 
-        if api_key:
+
+            if not api_key:
+                raise RuntimeError(
+                    f"Missing enviroment variable: {api_key_env}"
+                )
+           
             headers["Authorization"] = f"Bearer {api_key}"
 
         payload = {
@@ -38,6 +33,13 @@ class VLLMRuntime:
             "messages": messages,
             "temperature": temperature,
         }
+
+        timeout = httpx.Timeout(
+            connect=10,
+            read=300,
+            write=30,
+            pool=10
+        )
 
         async with httpx.AsyncClient(
             timeout=self.timeout
